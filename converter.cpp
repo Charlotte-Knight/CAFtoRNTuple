@@ -1,16 +1,12 @@
 #include "duneanaobj/StandardRecord/StandardRecord.h"
+#include "duneanaobj/StandardRecord/SRGlobal.h"
 
 #include "TChain.h"
+#include "TFile.h"
 #include "ROOT/RNTupleModel.hxx"
 #include "ROOT/RNTupleWriter.hxx"
 
-int main(int argc, char const *argv[]) {
-
-  if (argc < 3) {
-    std::cerr << "Usage: " << argv[0] << " <output rntuple file> <caf file(s)>" << std::endl;
-    return 1;
-  }
-
+int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file) {
   TChain ch("cafTree");
 
   for(int i = 2; i < argc; ++i){
@@ -25,7 +21,6 @@ int main(int argc, char const *argv[]) {
   }
 
   ch.SetBranchStatus("*", 1);
-  ch.SetBranchStatus("nd.sand.ixn*", 0); // get segfault otherwise
   ch.SetBranchAddress("rec", &SR);
 
   Long64_t ents = ch.GetEntries();
@@ -43,7 +38,7 @@ int main(int argc, char const *argv[]) {
   auto model = ROOT::RNTupleModel::Create();
   auto fldRec = model->MakeField<caf::StandardRecord>("rec");
 
-  auto writer = ROOT::RNTupleWriter::Recreate(std::move(model), "caf", argv[1]);
+  auto writer = ROOT::RNTupleWriter::Append(std::move(model), "cafRNTuple", file);
 
   for (Long64_t i = 0; i < ents; ++i) {
     if (ch.GetEntry(i) <= 0 || SR == nullptr) {
@@ -53,5 +48,77 @@ int main(int argc, char const *argv[]) {
     *fldRec = *SR;
     writer->Fill();
   }
+  return 0;
+}
+
+int addGlobalTree(int argc, char const *argv[], TFile &file) {
+  TChain ch_global("globalTree");
+
+  for(int i = 2; i < argc; ++i){
+    ch_global.Add(argv[i]);
+  }
+
+  caf::SRGlobal *srglobal = nullptr;
+  if (!ch_global.GetBranch("global")) {
+    std::cerr << "Error: branch 'global' not found in globalTree."
+              << " Check input file content and loaded dictionaries." << std::endl;
+    return 2;
+  }
+
+  ch_global.SetBranchStatus("*", 1);
+  ch_global.SetBranchAddress("global", &srglobal);
+
+  Long64_t ents = ch_global.GetEntries();
+  if (ents <= 0) {
+    std::cerr << "Error: no entries found in globalTree." << std::endl;
+    return 3;
+  }
+
+  if (ch_global.GetEntry(0) <= 0 || srglobal == nullptr) {
+    std::cerr << "Error: failed to read first entry from globalTree global branch."
+              << " Dictionaries may be missing at runtime." << std::endl;
+    return 4;
+  }
+
+  auto model = ROOT::RNTupleModel::Create();
+  auto fldRec = model->MakeField<caf::SRGlobal>("global");
+
+  
+
+  auto writer = ROOT::RNTupleWriter::Append(std::move(model), "globalRNTuple", file);
+
+  for (Long64_t i = 0; i < ents; ++i) {
+    if (ch_global.GetEntry(i) <= 0 || srglobal == nullptr) {
+      continue;
+    }
+
+    *fldRec = *srglobal;
+    writer->Fill();
+  }
+
+  return 0;
+}
+
+int main(int argc, char const *argv[]) {
+
+  if (argc < 3) {
+    std::cerr << "Usage: " << argv[0] << " <output rntuple file> <caf file(s)>" << std::endl;
+    return 1;
+  }
+
+  auto file = std::make_unique<TFile>(argv[1], "UPDATE");
+
+  int ret = convertCAFtoRNTuple(argc, argv, *file);
+  if (ret != 0) {
+    return ret;
+  }
+
+  ret = addGlobalTree(argc, argv, *file);
+  if (ret != 0) {
+    return ret;
+  }
+
+  file->Close();
+
   return 0;
 }
