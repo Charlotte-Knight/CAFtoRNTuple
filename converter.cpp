@@ -7,9 +7,17 @@
 #include "ROOT/RNTupleWriter.hxx"
 
 int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file) {
-  TChain ch("cafTree");
 
-  for(int i = 2; i < argc; ++i){
+  int ifirst = 2;
+  std::string caftreepath = "cafTree";
+  if(std::string(argv[1]) == "--fd"){
+    caftreepath = "cafmaker/cafTree";
+    ifirst++;
+  }
+
+  TChain ch(caftreepath.c_str());
+
+  for(int i = ifirst; i < argc; ++i){
     ch.Add(argv[i]);
   }
 
@@ -83,7 +91,7 @@ int addGlobalTree(int argc, char const *argv[], TFile &file) {
   auto model = ROOT::RNTupleModel::Create();
   auto fldRec = model->MakeField<caf::SRGlobal>("global");
 
-  
+
 
   auto writer = ROOT::RNTupleWriter::Append(std::move(model), "globalRNTuple", file);
 
@@ -113,9 +121,11 @@ int main(int argc, char const *argv[]) {
     return ret;
   }
 
-  ret = addGlobalTree(argc, argv, *file);
-  if (ret != 0) {
-    return ret;
+  if (std::string(argv[1]) != "--fd") {
+    ret = addGlobalTree(argc, argv, *file);
+    if (ret != 0) {
+      return ret;
+    }
   }
 
   file->Close();
