@@ -108,7 +108,7 @@ int addGlobalTree(int argc, char const *argv[], TFile &file) {
 }
 
 int addFDmetaTree(int argc, char const *argv[], TFile &file) {
-  TChain ch_meta("meta");
+  TChain ch_meta("cafmaker/meta");
 
   for(int i = 3; i < argc; ++i){
     ch_meta.Add(argv[i]);
