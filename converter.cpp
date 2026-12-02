@@ -59,10 +59,18 @@ int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file, bool isfd) {
   return 0;
 }
 
-int addGlobalTree(int argc, char const *argv[], TFile &file) {
-  TChain ch_global("globalTree");
+int addGlobalTree(int argc, char const *argv[], TFile &file, bool isfd) {
 
-  for(int i = 2; i < argc; ++i){
+  int ifirst = 2;
+  std::string globaltreepath = "globalTree";
+  if(isfd){
+    globaltreepath = "cafmaker/globalTree";
+    ifirst++;
+  }
+
+  TChain ch_global(globaltreepath.c_str());
+
+  for(int i = ifirst; i < argc; ++i){
     ch_global.Add(argv[i]);
   }
 
@@ -179,16 +187,13 @@ int main(int argc, char const *argv[]) {
     return ret;
   }
 
-  if (!isfd) {
-    ret = addGlobalTree(argc, argv, *file);
-    if (ret != 0) {
-      return ret;
-    }
-  } else {
+  ret = addGlobalTree(argc, argv, *file, isfd);
+  if (ret == 2) { // older FD files didn't have a global tree, try to just copy
+                  // the meta tree
     ret = addFDmetaTree(argc, argv, *file);
-    if (ret != 0) {
-      return ret;
-    }
+  }
+  if (ret != 0) {
+    return ret;
   }
 
   file->Close();
