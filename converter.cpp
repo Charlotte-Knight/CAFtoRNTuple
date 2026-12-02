@@ -107,6 +107,56 @@ int addGlobalTree(int argc, char const *argv[], TFile &file) {
   return 0;
 }
 
+int addFDmetaTree(int argc, char const *argv[], TFile &file) {
+  TChain ch_meta("meta");
+
+  for(int i = 3; i < argc; ++i){
+    ch_meta.Add(argv[i]);
+  }
+
+  if (!ch_meta.GetBranch("pot")) {
+    std::cerr << "Error: branch 'pot' not found in meta."
+              << " Check input file content and loaded dictionaries." << std::endl;
+    return 2;
+  }
+  double pot;
+  int run, subrun;
+  ch_meta.SetBranchAddress("pot", &pot);
+  ch_meta.SetBranchAddress("run", &run);
+  ch_meta.SetBranchAddress("subrun", &subrun);
+
+  Long64_t ents = ch_meta.GetEntries();
+  if (ents <= 0) {
+    std::cerr << "Error: no entries found in meta." << std::endl;
+    return 3;
+  }
+
+  if (ch_meta.GetEntry(0) <= 0) {
+    std::cerr << "Error: failed to read first entry from meta global branch." << std::endl;
+    return 4;
+  }
+
+  auto model = ROOT::RNTupleModel::Create();
+  auto fpot = model->MakeField<double>("pot");
+  auto frun = model->MakeField<int>("run");
+  auto fsubrun = model->MakeField<int>("subrun");
+
+  auto writer = ROOT::RNTupleWriter::Append(std::move(model), "meta", file);
+
+  for (Long64_t i = 0; i < ents; ++i) {
+    if (ch_meta.GetEntry(i) <= 0) {
+      continue;
+    }
+
+    *fpot = pot;
+    *frun = run;
+    *fsubrun = subrun;
+    writer->Fill();
+  }
+
+  return 0;
+}
+
 int main(int argc, char const *argv[]) {
 
   if (argc < 3) {
@@ -131,6 +181,11 @@ int main(int argc, char const *argv[]) {
 
   if (!isfd) {
     ret = addGlobalTree(argc, argv, *file);
+    if (ret != 0) {
+      return ret;
+    }
+  } else {
+    ret = addFDmetaTree(argc, argv, *file);
     if (ret != 0) {
       return ret;
     }
