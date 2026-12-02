@@ -13,12 +13,6 @@ add_library(caf_to_rntuple INTERFACE)
 # --- duneanaobj ---
 
 include(FetchContent)
-FetchContent_Declare(
-  srproxy
-  GIT_REPOSITORY https://github.com/cafana/SRProxy
-  GIT_TAG        main
-)
-FetchContent_MakeAvailable(srproxy)
 
 if(NOT DUNE_ANAOBJ_BRANCH)
   set(DUNE_ANAOBJ_BRANCH v04_01_00)
@@ -30,7 +24,7 @@ if(NOT TARGET duneanaobj::StandardRecord) # need to fetch it
   FetchContent_Declare(
       duneanaobj
       GIT_REPOSITORY https://github.com/DUNE/duneanaobj.git
-      GIT_TAG        c808e0
+      GIT_TAG        ${DUNE_ANAOBJ_BRANCH}
     )
   set(SKIP_CET ON)
   FetchContent_MakeAvailable(duneanaobj)
