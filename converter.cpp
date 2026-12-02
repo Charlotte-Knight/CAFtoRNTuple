@@ -6,11 +6,11 @@
 #include "ROOT/RNTupleModel.hxx"
 #include "ROOT/RNTupleWriter.hxx"
 
-int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file) {
+int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file, bool isfd) {
 
   int ifirst = 2;
   std::string caftreepath = "cafTree";
-  if(std::string(argv[1]) == "--fd"){
+  if(isfd){
     caftreepath = "cafmaker/cafTree";
     ifirst++;
   }
@@ -114,14 +114,22 @@ int main(int argc, char const *argv[]) {
     return 1;
   }
 
+  std::string outfname = argv[1];
+
+  bool isfd = false;
+  if(outfname == "--fd"){
+    outfname = argv[2];
+    isfd = true;
+  }
+
   auto file = std::make_unique<TFile>(argv[1], "UPDATE");
 
-  int ret = convertCAFtoRNTuple(argc, argv, *file);
+  int ret = convertCAFtoRNTuple(argc, argv, *file, isfd);
   if (ret != 0) {
     return ret;
   }
 
-  if (std::string(argv[1]) != "--fd") {
+  if (!isfd) {
     ret = addGlobalTree(argc, argv, *file);
     if (ret != 0) {
       return ret;
