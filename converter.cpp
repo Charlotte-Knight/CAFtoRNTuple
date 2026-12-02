@@ -54,7 +54,8 @@ int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file, bool isfd) {
       continue;
     }
 
-    if(i && !(std::ceil(float(i*100)/float(ents)) % 5)){
+    int pc = std::floor(float(i*100)/float(ents));
+    if(pc && !(pc%5)){
       std::cout << "\rprocessed " << i << "/" << ents << " entries.";
     }
 
