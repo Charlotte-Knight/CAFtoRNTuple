@@ -122,7 +122,7 @@ int main(int argc, char const *argv[]) {
     isfd = true;
   }
 
-  auto file = std::make_unique<TFile>(argv[1], "UPDATE");
+  auto file = std::make_unique<TFile>(outfname.c_str(), "UPDATE");
 
   int ret = convertCAFtoRNTuple(argc, argv, *file, isfd);
   if (ret != 0) {
