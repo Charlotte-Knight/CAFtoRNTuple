@@ -6,10 +6,18 @@
 #include "ROOT/RNTupleModel.hxx"
 #include "ROOT/RNTupleWriter.hxx"
 
-int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file) {
-  TChain ch("cafTree");
+int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file, bool isfd) {
 
-  for(int i = 2; i < argc; ++i){
+  int ifirst = 2;
+  std::string caftreepath = "cafTree";
+  if(isfd){
+    caftreepath = "cafmaker/cafTree";
+    ifirst++;
+  }
+
+  TChain ch(caftreepath.c_str());
+
+  for(int i = ifirst; i < argc; ++i){
     ch.Add(argv[i]);
   }
 
@@ -83,7 +91,7 @@ int addGlobalTree(int argc, char const *argv[], TFile &file) {
   auto model = ROOT::RNTupleModel::Create();
   auto fldRec = model->MakeField<caf::SRGlobal>("global");
 
-  
+
 
   auto writer = ROOT::RNTupleWriter::Append(std::move(model), "globalRNTuple", file);
 
@@ -99,6 +107,56 @@ int addGlobalTree(int argc, char const *argv[], TFile &file) {
   return 0;
 }
 
+int addFDmetaTree(int argc, char const *argv[], TFile &file) {
+  TChain ch_meta("cafmaker/meta");
+
+  for(int i = 3; i < argc; ++i){
+    ch_meta.Add(argv[i]);
+  }
+
+  if (!ch_meta.GetBranch("pot")) {
+    std::cerr << "Error: branch 'pot' not found in meta."
+              << " Check input file content and loaded dictionaries." << std::endl;
+    return 2;
+  }
+  double pot;
+  int run, subrun;
+  ch_meta.SetBranchAddress("pot", &pot);
+  ch_meta.SetBranchAddress("run", &run);
+  ch_meta.SetBranchAddress("subrun", &subrun);
+
+  Long64_t ents = ch_meta.GetEntries();
+  if (ents <= 0) {
+    std::cerr << "Error: no entries found in meta." << std::endl;
+    return 3;
+  }
+
+  if (ch_meta.GetEntry(0) <= 0) {
+    std::cerr << "Error: failed to read first entry from meta global branch." << std::endl;
+    return 4;
+  }
+
+  auto model = ROOT::RNTupleModel::Create();
+  auto fpot = model->MakeField<double>("pot");
+  auto frun = model->MakeField<int>("run");
+  auto fsubrun = model->MakeField<int>("subrun");
+
+  auto writer = ROOT::RNTupleWriter::Append(std::move(model), "meta", file);
+
+  for (Long64_t i = 0; i < ents; ++i) {
+    if (ch_meta.GetEntry(i) <= 0) {
+      continue;
+    }
+
+    *fpot = pot;
+    *frun = run;
+    *fsubrun = subrun;
+    writer->Fill();
+  }
+
+  return 0;
+}
+
 int main(int argc, char const *argv[]) {
 
   if (argc < 3) {
@@ -106,16 +164,31 @@ int main(int argc, char const *argv[]) {
     return 1;
   }
 
-  auto file = std::make_unique<TFile>(argv[1], "UPDATE");
+  std::string outfname = argv[1];
 
-  int ret = convertCAFtoRNTuple(argc, argv, *file);
+  bool isfd = false;
+  if(outfname == "--fd"){
+    outfname = argv[2];
+    isfd = true;
+  }
+
+  auto file = std::make_unique<TFile>(outfname.c_str(), "UPDATE");
+
+  int ret = convertCAFtoRNTuple(argc, argv, *file, isfd);
   if (ret != 0) {
     return ret;
   }
 
-  ret = addGlobalTree(argc, argv, *file);
-  if (ret != 0) {
-    return ret;
+  if (!isfd) {
+    ret = addGlobalTree(argc, argv, *file);
+    if (ret != 0) {
+      return ret;
+    }
+  } else {
+    ret = addFDmetaTree(argc, argv, *file);
+    if (ret != 0) {
+      return ret;
+    }
   }
 
   file->Close();
