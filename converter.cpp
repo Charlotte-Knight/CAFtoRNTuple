@@ -48,14 +48,20 @@ int convertCAFtoRNTuple(int argc, char const *argv[], TFile &file, bool isfd) {
 
   auto writer = ROOT::RNTupleWriter::Append(std::move(model), "cafRNTuple", file);
 
+  std::cout << "processed " << 0 << "/" << ents << " entries.";
   for (Long64_t i = 0; i < ents; ++i) {
     if (ch.GetEntry(i) <= 0 || SR == nullptr) {
       continue;
     }
 
+    if(i && !(std::ceil(float(i*100)/float(ents)) % 5)){
+      std::cout << "\rprocessed " << i << "/" << ents << " entries.";
+    }
+
     *fldRec = *SR;
     writer->Fill();
   }
+  std::cout << "\rprocessed " << ents << "/" << ents << " entries.\n";
   return 0;
 }
 
